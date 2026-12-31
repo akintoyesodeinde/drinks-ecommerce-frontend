@@ -33,3 +33,15 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+
+# Private deployment inputs and database files
+.env.*
+!.env.example
+*.pfx
+*.pem
+*.key
+*.mdf
+*.ldf
+*.bak
+*Login_Credentials*
+*.private.json

@@ -51,10 +51,8 @@ At runtime, the Nginx container listens on port `80`, serves `/healthz` (`200 he
 
 ---
 
-## 4. Automated CI/CD (GitHub Actions + Docker Hub + AWS OIDC)
+## 4. Image delivery
 
-Defined in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
-1. Runs `npm ci`, `npm run lint`, `npm test` (Vitest), and `npm run build`.
-2. Builds and pushes `akintoyesodeinde/drinks-ecommerce-frontend:<commit-sha>` and `:latest` to Docker Hub using `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
-3. Authenticates to an AWS Account.
-4. Triggers an AWS Systems Manager (`SSM SendCommand`) rolling update of the `frontend` container on EC2, verifies `/healthz` and `/`, and automatically rolls back to the previous image SHA if health checks fail.
+The [workflow](.github/workflows/deploy.yml) checks the lockfile, lint, tests, production build and image. The main branch publishes commit tags to Docker Hub using the dedicated Actions secrets. AWS deployment remains off until explicitly configured. See the [backend deployment guide](https://github.com/akintoyesodeinde/drinks-ecommerce-backend/blob/main/docs/DEPLOYMENT.md).
+
+The production build uses the same origin for `/api/v1`. The development sign-in presets must never appear in production bundles. Supply the certificate and Nginx TLS configuration through the host mount. No AWS, database or Paystack secrets belong in browser variables.

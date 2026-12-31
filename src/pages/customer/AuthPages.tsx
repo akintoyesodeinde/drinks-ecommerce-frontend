@@ -25,7 +25,7 @@ interface DemoAccountPreset {
   description: string;
 }
 
-const DEMO_ACCOUNTS: DemoAccountPreset[] = [
+const DEMO_ACCOUNTS: DemoAccountPreset[] = import.meta.env.DEV ? [
   {
     roleLabel: 'SuperAdmin',
     badgeClass: 'text-bg-danger',
@@ -58,7 +58,7 @@ const DEMO_ACCOUNTS: DemoAccountPreset[] = [
     defaultRedirect: '/',
     description: 'Storefront Shopping, Cart, WELCOME10 Coupon, Paystack Checkout & Order Tracking',
   },
-];
+] : [];
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -193,7 +193,7 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        {/* AWS Sandbox & CTO Demo Presentation Credentials Card */}
+        {import.meta.env.DEV && (
         <div className="col-12 col-lg-7">
           <div className="card shadow-sm border-0" data-testid="demo-accounts-panel">
             <div className="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
@@ -206,7 +206,7 @@ export const LoginPage: React.FC = () => {
                   Automatically seeded by <code>DatabaseSeeder.cs</code> for CTO &amp; Executive Demo Presentation
                 </div>
               </div>
-              <span className="badge text-bg-success">AWS Sandbox Ready</span>
+              <span className="badge text-bg-success">Development only</span>
             </div>
 
             <div className="card-body p-3 p-md-4">
@@ -287,6 +287,7 @@ export const LoginPage: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
