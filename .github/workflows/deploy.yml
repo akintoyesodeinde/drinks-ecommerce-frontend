@@ -70,7 +70,8 @@ jobs:
     needs: verify
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      vars.AWS_DEPLOY_ENABLED == 'true' && needs.verify.outputs.digest != ''
+      (vars.AWS_DEPLOY_ENABLED == 'true' || vars.AWS_PRIVATE_DEPLOY_ENABLED == 'true') &&
+      needs.verify.outputs.digest != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     permissions:
@@ -78,6 +79,8 @@ jobs:
       contents: read
     env:
       INSTANCE: ${{ vars.AWS_INSTANCE_ID }}
+      PRIVATE_TEST: ${{ vars.AWS_PRIVATE_DEPLOY_ENABLED }}
+      PUBLIC_DEPLOY: ${{ vars.AWS_DEPLOY_ENABLED }}
       SITE: ${{ vars.PUBLIC_ORIGIN }}
       DIGEST: ${{ needs.verify.outputs.digest }}
     steps:
@@ -85,16 +88,22 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-north-1
+          mask-aws-account-id: true
           allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
           role-session-name: drinks-frontend-${{ github.run_id }}
-      - name: Deploy the verified digest and check HTTPS
+      - name: Deploy the verified digest and check application health
         env:
           ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          echo "::add-mask::$INSTANCE"
           [[ "$ACCOUNT" =~ ^[0-9]{12}$ && "$(aws sts get-caller-identity --query Account --output text)" == "$ACCOUNT" ]]
           [[ "$INSTANCE" =~ ^i-[0-9a-f]{17}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          [[ "$SITE" =~ ^https://[A-Za-z0-9.-]+$ ]]
+          if [[ "$PRIVATE_TEST" == true ]]; then
+            [[ "$PUBLIC_DEPLOY" != true && -z "$SITE" ]]
+          else
+            [[ "$PUBLIC_DEPLOY" == true && "$SITE" =~ ^https://[A-Za-z0-9.-]+$ ]]
+          fi
           command=$(aws ssm send-command --instance-ids "$INSTANCE" \
             --document-name DrinksRds-Frontend --timeout-seconds 120 \
             --parameters "Commit=$GITHUB_SHA,Digest=$DIGEST" --query Command.CommandId --output text)
@@ -108,6 +117,10 @@ jobs:
             esac
           done
           [[ "$status" == Success ]]
+          if [[ "$PRIVATE_TEST" == true ]]; then
+            echo 'Private health checks passed on the instance through Systems Manager.'
+            exit 0
+          fi
           curl --max-time 15 -fsS "$SITE/healthz" | grep -qx healthy
           curl --max-time 15 -fsS "$SITE/health/ready" | grep -qx Healthy
           curl --max-time 15 -fsS "$SITE/" | grep -q 'id="root"'
